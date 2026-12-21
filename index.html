@@ -189,6 +189,19 @@ a{color:inherit}
 .wk ol{margin:0;padding-left:22px}
 .wplus{display:flex;justify-content:center;margin-top:10px}
 .wplus button{height:44px;padding:0 18px;border-radius:999px;border:2px solid rgba(255,255,255,.6);background:none;font-weight:700}
+.hbar{display:flex;justify-content:space-between;align-items:center;margin:0 0 12px}
+.brand{font:800 17px 'Barlow Condensed',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#a4a8ae}
+.tools{display:flex;gap:6px}
+.tl{min-width:44px;height:44px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:none;color:inherit;display:inline-flex;align-items:center;justify-content:center;gap:2px;padding:0 12px;font:600 15px Barlow,sans-serif}
+.tl b{color:var(--acc)}
+.tl span{opacity:.5}
+.tl[aria-pressed=false]{opacity:.65}
+.wbig{font:800 clamp(34px,9vw,52px)/1 'Barlow Condensed',sans-serif;text-align:center;margin:10px 0 2px;text-transform:uppercase}
+.wtg{text-align:center;margin:2px 0 0;font-weight:600;color:var(--mut)}
+.wfig.sm .fig{height:min(26vh,240px)}
+.pbar{height:8px;border-radius:4px;background:rgba(255,255,255,.18);overflow:hidden;margin:0 0 14px}
+.pbar i{display:block;height:100%;background:var(--acc);transition:width .2s linear}
+.wk.rest .pbar i{background:#fff}
 .done{text-align:center;margin:auto 0}
 .done h2{font-size:52px}
 .done .sum{justify-content:center;margin:18px 0 28px}.done .sum b{color:#fff}.done .sum div{color:var(--mut)}
@@ -718,9 +731,9 @@ const CATS=GOALS.map(g=>({n:g.n,x:g.pool}));
 const SPLIT=GOALS;
 
 /* ---------- state ---------- */
-const S={sel:[],rounds:3,rest:20,w:null,last:null,pick:{},cur:null,eq:0};
+const S={sel:[],rounds:3,rest:20,w:null,last:null,pick:{},cur:null,eq:0,lang:'pl',mute:false};
 const KEY='atlas-ruchu-v1';
-function save(){try{localStorage.setItem(KEY,JSON.stringify({sel:S.sel,rounds:S.rounds,rest:S.rest,last:S.last,pick:S.pick,eq:S.eq}))}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({sel:S.sel,rounds:S.rounds,rest:S.rest,last:S.last,pick:S.pick,eq:S.eq,lang:S.lang,mute:S.mute}))}catch(e){}}
 function loadLS(){try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){return null}}
 
 /* resolve slots into concrete blocks */
@@ -735,9 +748,11 @@ function shuffle(sp){
   S.pick[k]=pk;save();
 }
 const repsOf=e=>e.d.split('×').pop().trim();
-function dur(id){const e=X[id];if(e.s)return e.s;if(e.e)return e.e;const n=parseInt(repsOf(e))||10;return n*(/\/\s*(stronę|nogę|rękę|kierunek)/.test(e.d)?2:1)*(e.tp||3)}
+const plOf=e=>e._pl||e;
+function dur(id){const e=X[id],p=plOf(e);if(e.s)return e.s;if(e.e)return e.e;const n=parseInt(repsOf(p))||10;return n*(/\/\s*(stronę|nogę|rękę|kierunek)/.test(p.d)?2:1)*(e.tp||3)}
 function buildQ(blocks){const q=[];blocks.forEach((b,bi)=>{for(let r=0;r<b.r;r++)for(const id of b.x){const e=X[id];if(e.s&&e.b)q.push({id,r,b:bi,sd:1},{id,r,b:bi,sd:2});else q.push({id,r,b:bi,sd:0})}});return q}
-function est(blocks){const q=buildQ(blocks);let s=0;q.forEach((it,k)=>{s+=dur(it.id)+5;if(k<q.length-1)s+=blocks[it.b].p});return Math.max(1,Math.round(s/60))}
+/* real time: 10 s get-ready, every exercise timed, rest = max(block rest, 10 s), 5 s to switch sides */
+function est(blocks){const q=buildQ(blocks);let s=10;q.forEach((it,k)=>{s+=dur(it.id);const n=q[k+1];if(n)s+=n.id===it.id?5:Math.max(blocks[it.b].p,10)});return Math.max(1,Math.round(s/60))}
 const uniq=blocks=>new Set(blocks.flatMap(b=>b.x)).size;
 
 const I={
@@ -751,45 +766,90 @@ const I={
  next:'<svg class="ic" viewBox="0 0 24 24"><path d="M6 6l8 6-8 6M18 6v12"/></svg>',
  play:'<svg class="ic" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg>',
  pause:'<svg class="ic" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3.4"/></svg>',
- dice:'<svg class="ic" viewBox="0 0 24 24"><path d="M4 7h3l10 10h3M4 17h3l3-3M14 10l3-3h3M18 4l2 3-2 3M18 14l2 3-2 3"/></svg>'
+ dice:'<svg class="ic" viewBox="0 0 24 24"><path d="M4 7h3l10 10h3M4 17h3l3-3M14 10l3-3h3M18 4l2 3-2 3M18 14l2 3-2 3"/></svg>',
+ snd:'<svg class="ic" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>',
+ mute:'<svg class="ic" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>'
 };
 const app=document.getElementById('app'),dock=document.getElementById('dock'),sheet=document.getElementById('sheet'),wk=document.getElementById('wk');
-const plural=n=>n===1?'ćwiczenie':(n%10>=2&&n%10<=4&&(n%100<12||n%100>14))?'ćwiczenia':'ćwiczeń';
-const rundy=n=>n===1?'runda':n<5?'rundy':'rund';
-function mount(root,play){root.querySelectorAll('[data-fig]').forEach(el=>{if(el.firstChild)return;const f=makeFig(X[el.dataset.fig],play&&!RM||el.hasAttribute('data-play')&&!RM);el.appendChild(f.svg);el._f=f})}
-const catsOf=id=>CATS.filter(c=>c.x.includes(id)).map(c=>c.n);
-
-/* ---------- views ---------- */
-let view='home';
-let curGoal=null;
-function home(){
-  view='home';curGoal=null;
-  const L=S.last;
-  app.innerHTML=`<section class="today"><div class="wrap"><div class="eq" role="group" aria-label="Twój sprzęt">${EQ.map((e,i)=>`<button data-eq="${i}" aria-pressed="${S.eq===i}">${e[0]}</button>`).join("")}</div><h1>Co dziś robisz?</h1><p class="meta">Wybierz cel. Dostaniesz trening dobrany do Twojego sprzętu albo dobierzesz ćwiczenia sam.</p>
-   <div class="goals">${GOALS.map(g=>`<a class="goal" href="#${g.id}"><div data-fig="${g.h[S.eq]}"></div><h3>${g.n}</h3></a>`).join('')}</div>
-   <div class="pb"><button class="go ghost" id="surprise">${I.dice} Zaskocz mnie</button><a class="go ghost" href="#atlas">Atlas: ${EX.filter(e=>ok(e.id)).length} ćwiczeń</a></div>
-  </div></section>
-  ${L&&L.blocks?`<section class="wrap sec"><div class="again"><div><small>Ostatni trening</small><h3>${L.n}</h3><span>${est(L.blocks)} min</span></div><button class="go" id="again">${I.play} Powtórz</button></div></section>`:''}`;
-  mount(app,true);
-}
-function row(id){const e=X[id],on=S.sel.includes(id);return`<li class="row${on?' on':''}" data-row="${id}"><button class="open" data-open="${id}"><div data-fig="${id}"></div><div><h3>${e.n}</h3><p>${e.d} · ${e.m}</p></div></button><button class="chk" data-tog="${id}" aria-pressed="${on}" aria-label="Dodaj ${e.n} do treningu">${on?I.chk:I.plus}</button></li>`}
-function goal(g){
-  view='goal';curGoal=g.id;
-  const bl=blocksOf(g);
-  app.innerHTML=`<section class="today"><div class="wrap">
-   <a class="back" href="#">${I.back} Cele</a>
-   <p class="day">Najlepiej dobrany trening</p>
-   <h1>${g.n}</h1>
-   <p class="meta">${est(bl)} min z przerwami · ${uniq(bl)} ${plural(uniq(bl))} · ${EQ[S.eq][1]}</p>
-   ${bl.map(b=>`<h3 class="bh">${b.n}<span>${b.r>1?`${b.r} ${rundy(b.r)} · `:''}przerwa ${b.p} s</span></h3>
-   <ol class="strip">${b.x.map(id=>`<li><button data-open="${id}"><div data-fig="${id}"></div><small>${X[id].n}</small></button></li>`).join('')}</ol>`).join('')}
-   <p class="why">${g.w}</p>
-   <div class="pb"><button class="go" data-start="${g.id}">${I.play} Start</button>${canShuffle(g)?`<button class="go ghost" data-shuf="${g.id}">${I.dice} Inne ćwiczenia</button>`:''}</div>
-  </div></section>
-  <section class="wrap sec"><h2>Albo dobierz sam</h2><p class="lead" style="margin-top:-6px">Zaznacz ćwiczenia plusem. Dotknięcie pokazuje, jak je robić.</p>
-   <ul class="list">${g.pool.filter(ok).map(row).join('')}</ul></section>`;
-  mount(app,true);
-}
+/* English exercise texts: id: [name, muscles, steps, mistakes] */
+const EN={
+jacks:['Jumping jacks','Full body, conditioning',['Stand tall, feet together, arms by your sides.','Jump your feet wider than your shoulders and raise your arms overhead.','Jump back to the start. Land softly on the balls of your feet.'],['Landing on your heels with stiff knees.','Hunching and dropping your head.']],
+skipa:['High knees','Hip flexors, calves, conditioning',['Run in place, driving your knees up to hip height.','Swing your arms alternately, elbows bent at 90°.','Push off the balls of your feet, torso tall and slightly forward.'],['Leaning back.','Knees too low and landing flat-footed.']],
+circles:['Arm circles','Shoulders, upper back',['Stand with feet slightly apart, arms straight.','Draw big, slow circles: 15 s forward, 15 s backward.','Keep your ribs down and don’t arch your lower back.'],['Small, fast movements.','Shrugging your shoulders to your ears.']],
+inchworm:['Inchworm','Hamstrings, shoulders, core',['From standing, bend down and put your hands on the floor, knees as straight as possible.','Walk your hands forward into a plank.','Walk your hands back to your feet and stand up.'],['Sagging hips in the plank.','Throwing yourself forward instead of walking with control.']],
+wgs:['World’s greatest stretch','Hips, upper back, hamstrings',['Step into a deep lunge, back leg straight.','Put one hand inside your front foot.','Reach the other arm up, rotating your chest and following your hand with your eyes. Return and repeat.'],['A loose back knee with no tension.','Rotating only the arm instead of the whole chest.']],
+squat:['Squat','Quads, glutes, core',['Feet shoulder-width apart, toes slightly out.','Sit your hips back and bend your knees to at least parallel.','Drive up through your whole foot to full extension.'],['Knees caving in.','Lifting your heels and rounding your back.']],
+catcow:['Cat-cow','Whole spine',['On all fours: hands under shoulders, knees under hips.','Exhale and round your back up, chin to chest.','Inhale and drop your belly, lifting your chest and gaze. Move smoothly with your breath.'],['Moving only the lower back.','Holding your breath.']],
+hipcirc:['Hip circles','Hips, lower back',['Stand with feet apart, hands on hips.','Draw wide circles with your hips, keeping your head still.','Change direction after 15 s.'],['Swinging the whole torso.','Locked knees.']],
+sidebend:['Side bends','Obliques, quadratus lumborum',['Stand with feet apart, one arm overhead.','Bend sideways, sliding the other hand down your thigh.','Come back up and switch sides.'],['Bending forward instead of sideways.','Bending your knees.']],
+lunge:['Alternating lunges','Glutes, quads, stability',['Take a long step forward.','Lower your back knee just above the floor, front knee over the foot.','Push off the front leg and return. Alternate legs.'],['Front knee caving in.','Leaning the torso forward.']],
+birddog:['Bird dog','Spinal erectors, glutes, core',['On all fours, back neutral.','Extend the opposite arm and leg in line with your torso.','Hold for 2 s, return and switch sides.'],['Arching the lower back and lifting the leg too high.','Rotating the pelvis.']],
+bridge:['Glute bridge','Glutes, hamstrings, spinal erectors',['Lie on your back, feet close to your glutes.','Press through your feet and lift your hips in line with knees and shoulders.','Hold 1–2 s squeezing your glutes, then lower slowly.'],['Arching the lower back instead of using the glutes.','Knees falling apart.']],
+deadbug:['Dead bug','Deep core',['Lie on your back: arms up, knees bent at 90°.','Press your lower back into the floor.','Slowly lower the opposite arm and leg without lifting your lower back. Return and switch.'],['Lower back lifting off the floor.','Moving too fast.']],
+superman:['Superman','Spinal erectors, glutes',['Lie face down, arms straight in front of you.','Lift your arms, chest and legs a few centimetres off the floor.','Hold 2 s and lower. Eyes on the floor.'],['Cranking your head up.','Jerking instead of lifting slowly.']],
+child:['Child’s pose','Back, hips, shoulders',['Sit on your heels, knees slightly apart.','Lean forward and reach your arms far in front.','Breathe calmly into your lower ribs, relaxing your back with each exhale.'],['Lifting your glutes off your heels.','Tense shoulders up by your ears.']],
+cobra:['Cobra','Abs, hip flexors, spine',['Lie face down, hands under your shoulders.','Slowly lift your chest, straightening your arms only as far as is comfortable.','Hips stay on the floor, shoulders away from your ears.'],['Lifting your hips.','Forcing the range with lower back pain.']],
+thread:['Thread the needle','Upper back, shoulders',['On all fours.','Reach one arm up, opening your chest and following your hand.','Then thread it under your body as far as you can. Repeat and switch.'],['Shifting your hips sideways.','Rotating from the lower back instead of the chest.']],
+hipflex:['Hip flexor stretch','Psoas, quads',['Half-kneeling, front knee over the foot.','Tuck your pelvis and squeeze the glute of the back leg.','Shift your hips slightly forward, raising the arm on the back-leg side.'],['Arching the lower back instead of tucking the pelvis.','Front knee far behind the toes.']],
+plank:['Plank','Core, shoulders',['Forearm plank, elbows under shoulders.','Body in one line from head to heels.','Brace your abs and glutes, breathe calmly.'],['Sagging hips.','Hips high up.']],
+sideplank:['Side plank','Obliques, glute medius',['Lie on your side, elbow under shoulder, legs stacked.','Lift your hips into a straight line.','Hold. Harder: slow hip dips and lifts.'],['Hips pushed back.','Sinking into the shoulder.']],
+mclimb:['Mountain climbers','Core, shoulders, conditioning',['High plank on your hands.','Drive your knees to your chest alternately at a fast pace.','Hips low, shoulders over your hands.'],['Hips bouncing up.','Shoulders behind your hands.']],
+hollow:['Hollow hold','Rectus abdominis, core',['Lie on your back, lower back pressed into the floor.','Lift your shoulder blades, straight legs and arms off the floor.','Hold the boat shape. Too hard? Bend your knees.'],['Lower back lifting.','Straining your neck.']],
+crunch:['Crunches','Rectus abdominis',['Lie on your back, knees bent, hands by your temples.','Exhale and lift your shoulder blades, bringing ribs toward pelvis.','Return slowly without fully resting your head.'],['Pulling your head with your hands.','Bouncing with momentum.']],
+legraise:['Leg raises','Lower abs, hip flexors',['Lie on your back, hands by your sides.','Raise straight legs to vertical.','Lower slowly to just above the floor, lower back glued down.'],['Lower back lifting as you lower.','Swinging the legs.']],
+flutter:['Flutter kicks','Lower abs',['Lie on your back, shoulder blades slightly lifted.','Raise straight legs a few inches off the floor.','Alternate small, quick up-and-down kicks.'],['Arched lower back.','Holding your breath.']],
+vup:['V-ups','Whole abs',['Lie on your back, arms overhead, legs straight.','Lift torso and legs together, reaching your hands to your feet.','Lower slowly without resting at the bottom.'],['Bending knees and jerking.','Slamming your back on the floor.']],
+seatfold:['Seated forward fold','Hamstrings, back',['Sit with straight legs, feet flexed.','Lengthen your back and hinge from the hips toward your feet.','Stop where you feel tension and breathe.'],['Rounding instead of hinging at the hips.','Bouncing.']],
+downdog:['Downward dog','Calves, hamstrings, shoulders, back',['From a plank, lift your hips high into an inverted V.','Push through your hands, lengthening your back.','Pedal your feet by bending your knees alternately.'],['Rounded back: bend your knees instead.','Shoulders by your ears.']],
+pigeon:['Pigeon','Glutes, hip rotators',['From a plank, bring one knee behind your hand, shin across the mat.','Straighten the back leg, hips square.','Lengthen your back, then slowly lower your torso forward.'],['Tilting the pelvis to one side.','Knee pain: bring your foot closer.']],
+quad:['Quad stretch','Quads, hip flexors',['Stand on one leg, bend the other and grab your ankle.','Pull your heel to your glute, knees together.','Tuck your pelvis slightly to deepen the stretch.'],['Knee drifting out to the side.','Arching the lower back.']],
+burpee:['Burpee','Full body, conditioning',['From a squat, put your hands on the floor.','Jump your feet back to a plank, then bring them back in.','Jump up with your arms overhead.'],['Sagging hips in the plank.','Landing with straight legs.']],
+pushup:['Push-ups','Chest, triceps, shoulders, core',['High plank, hands slightly wider than shoulders.','Lower your chest to just above the floor, elbows about 45° from your body.','Push back up, body in one line the whole time.'],['Sagging hips.','Elbows flared wide.']],
+wallball:['Wall ball','Legs, shoulders, conditioning',['Hold the ball at your chest, facing the wall.','Drop into a full squat.','Stand up explosively and throw the ball to the target. Catch it and go straight down again.'],['Throwing with the arms only, no leg drive.','Shallow squat.']],
+sled:['Sled push','Legs, glutes, core',['Grip the sled poles, arms straight or slightly bent.','Lean your torso about 45°, body in one line.','Push with short, powerful steps on the balls of your feet.'],['Torso too upright.','Long strides and a rounded back.']],
+skierg:['SkiErg','Back, triceps, core',['Grab the handles overhead.','Pull down, hinging at the hips and slightly at the knees: the power comes from the trunk.','Return smoothly to standing and repeat.'],['Pulling with the arms only.','Deep squat instead of a hip hinge.']],
+farmer:['Farmer’s carry','Grip, shoulders, core',['Pick up two kettlebells like a deadlift.','Stand tall, shoulder blades back, abs braced.','Walk with short, quick steps.'],['Leaning to one side.','Shrugging your shoulders.']],
+bag:['Sandbag lunges','Legs, glutes, core',['Put the bag on your shoulders behind your head.','Walk in lunges, back knee just above the floor.','Torso upright, even step length.'],['Leaning the torso.','Banging the knee on the floor.']],
+swing:['Kettlebell swing','Glutes, hamstrings, core',['Feet wider than shoulders, kettlebell in front.','Hike it between your legs, pushing your hips back: a hinge, not a squat.','Snap your hips forward. The bell floats to chest height from hip power.'],['Lifting the bell with your arms.','Rounded back at the bottom.']],
+goblet:['Goblet squat','Quads, glutes, core',['Hold the kettlebell by the horns at your chest.','Sit into a deep squat, elbows inside your knees.','Stand up, pushing the floor away with your whole feet.'],['Bell drifting away from your body.','Rounded back at the bottom.']],
+kbdl:['Kettlebell deadlift','Glutes, hamstrings, back',['Place the kettlebell between your feet.','Push your hips back, back straight, grab the handle.','Stand up, driving your hips forward. Lower it the same way.'],['Rounded back.','Squatting instead of hinging.']],
+clean:['Clean and press','Shoulders, legs, core',['Swing from the hips and clean the bell to the rack position at your shoulder.','Press it overhead to a fully straight elbow.','Lower to the shoulder, then between your legs. Switch arms after the set.'],['Bell banging your forearm.','Arching your lower back on the press.']],
+halo:['Kettlebell halo','Shoulders, upper back',['Hold the bell upside down by the horns in front of your face.','Circle it tightly around your head.','Change direction after a few laps. Keep your abs braced.'],['Too much weight.','Arching your lower back.']],
+windmill:['Kettlebell windmill','Obliques, shoulders, hips',['Press the bell overhead, eyes on the bell.','Push your hips to the side and lean your torso, sliding the other hand down your leg.','The bell arm stays vertical. Return to standing.'],['Bent elbow on the bell arm.','Rotating instead of hinging from the hip.']],
+row:['Kettlebell row','Lats, rhomboids',['Hinge at the hips, back straight, bell in one hand.','Pull the bell to your hip, elbow close to your body.','Lower with control.'],['Jerking with the torso.','Rounded back.']],
+deepsq:['Deep squat with rotation','Hips, ankles, upper back',['Drop into a deep squat, heels on the floor.','Use your elbow to push the knee out.','Reach the other arm up, rotating your chest. Alternate sides.'],['Heels lifting: you can put something under them.','Rounded back.']],
+curlup:['McGill curl-up','Rectus abdominis, stability',['Lie on your back, one leg bent, the other straight. Hands under your lower back.','Brace and lift your head and shoulders just a few centimetres, neck still.','Hold for 10 s, breathing, and lower slowly.'],['Flattening your lower back into the floor.','Bending the neck and lifting the torso high.']],
+run:['Run','Conditioning, legs',['Run 400 m, or jog in place for 2 minutes if you train at home.','Conversational pace in the first round, then harder.','Go straight to the next station after the run, like in a race.'],['Starting too fast and having nothing left for the stations.','Overstriding and landing on your heel.']],
+jumpsq:['Jump squat','Legs, power, conditioning',['Drop into a squat, arms back.','Jump explosively, swinging your arms up.','Land softly and go straight into the next squat.'],['Landing with straight legs.','Knees caving in on landing.']],
+pike:['Pike push-ups','Shoulders, triceps',['Get into an inverted V: hips high, hands shoulder-width apart.','Bend your elbows and lower your head toward the floor in front of your hands.','Press back up. A step toward handstand push-ups.'],['Dropping the hips, which turns it into a regular push-up.','Elbows flared wide.']],
+diamond:['Diamond push-ups','Triceps, chest',['High plank, hands close together under your chest, fingers forming a diamond.','Lower your chest to your hands, elbows close to your body.','Push back up, body in one line.'],['Elbows flaring out.','Sagging hips.']],
+kneepush:['Knee push-ups','Chest, triceps, shoulders',['Support yourself on hands and knees, hips in line with your torso.','Lower your chest between your hands.','Push back up. Once you can do 15, move to full push-ups.'],['Hips piked up.','Head dropping ahead of the chest.']],
+pullup:['Pull-ups','Lats, biceps',['Hang from the bar with an overhand grip, hands slightly wider than shoulders.','Pull your shoulder blades down and pull up until your chin clears the bar.','Lower with control to a full hang.'],['Swinging and kicking your legs.','Not reaching full range at the bottom.']],
+hangraise:['Hanging knee raises','Abs, hip flexors, grip',['Hang from the bar, shoulders active.','Raise your knees to hip height or higher, curling your pelvis.','Lower slowly, without swinging.'],['Swinging the whole body.','Moving only at the hips without curling the pelvis.']],
+wallsit:['Wall sit','Quads, glutes',['Lean your back against a wall and slide down to 90° at the knees.','Knees over ankles, weight in your heels.','Hold, breathing calmly.'],['Knees far in front of your feet.','Pushing on your thighs with your hands.']],
+plankshoulder:['Plank shoulder taps','Core, shoulders, stability',['High plank on your hands, feet a little wider.','Tap the opposite shoulder with one hand, then switch.','Hips still, no rocking side to side.'],['Rocking the hips.','Feet too close together.']],
+bear:['Bear hold','Core, shoulders, coordination',['On all fours, lift your knees a few centimetres off the floor.','Back flat, abs braced.','Hold, or crawl in small steps: opposite hand and foot together.'],['Hips high up.','Holding your breath.']],
+calfraise:['Calf raises','Calves, feet',['Stand tall, feet hip-width apart.','Rise high onto your toes.','Pause for a second and lower your heels slowly.'],['Bouncing without control.','Rolling onto the outer edges of your feet.']],
+latlunge:['Lateral lunge','Adductors, glutes, quads',['Stand wide, feet parallel.','Shift your weight onto one leg, sitting the hips back and bending the knee. The other leg stays straight.','Push back to the middle and switch sides.'],['Knee caving in.','Lifting the heel of the bent leg.']],
+revcrunch:['Reverse crunches','Lower abs',['Lie on your back, legs bent in the air, hands by your sides.','Pull your knees to your chest, lifting your hips slightly.','Lower your hips slowly without throwing your legs.'],['Swinging with momentum.','Pushing off with your hands.']],
+bicycle:['Bicycle crunches','Obliques, abs',['Lie on your back, hands by your temples, shoulder blades lifted.','Pull one knee in and twist the opposite elbow toward it.','The other leg stays straight above the floor. Switch sides smoothly.'],['Pulling your head with your hands.','Going too fast without rotating the torso.']],
+toetouch:['Toe touches','Upper abs',['Lie on your back, legs straight up.','Exhale, lift your shoulder blades and reach for your toes.','Return slowly, legs stay up.'],['Swinging the legs.','Jerking the head.']],
+sglbridge:['Single-leg bridge','Glutes, hamstrings, pelvic stability',['Lie on your back, one foot on the floor, the other leg straight up.','Lift your hips, pushing your heel into the floor.','Keep the pelvis level, no dropping to the side. Lower and repeat.'],['Pelvis dropping on the lifted-leg side.','Overarching the lower back.']],
+goodmorning:['Good morning','Hamstrings, spinal erectors, glutes',['Stand hip-width apart, arms crossed on your chest.','Push your hips back and lean forward, back straight, knees soft.','Return to standing, driving your hips forward.'],['Rounded back.','Bending the knees like a squat.']],
+swimmer:['Swimmers','Spinal erectors, glutes, shoulders',['Lie face down, arms straight in front.','Lift your chest and legs slightly.','Flutter the opposite arm and leg at a fast pace.'],['Cranking your head up.','Resting fully between movements.']],
+legswing:['Leg swings','Hips, hamstrings, hip flexors',['Stand side-on to a wall and lean on it with one hand.','Swing a straight leg freely forward and back.','Increase the range with each rep.'],['Swinging the torso.','Swinging too hard right away.']],
+buttkick:['Butt kicks','Quads, conditioning',['Run in place, kicking your heels to your glutes.','Knees pointing down, torso tall.','Quick, short contacts with the ground.'],['Knees drifting forward.','Landing on your heels.']],
+armswing:['Arm swings','Shoulders, chest, upper back',['Stand with feet slightly apart.','Open your arms wide, then cross them in front of you like a hug.','Alternate which arm is on top.'],['Arching the lower back when opening.','Movements too small.']],
+kbpress:['Kettlebell press','Shoulders, triceps, core',['Hold the bell at your shoulder, elbow under the wrist.','Squeeze glutes and abs, press the bell overhead.','Lower with control to the shoulder.'],['Leaning back.','Pushing the hips forward.']],
+kbsnatch:['Kettlebell snatch','Glutes, shoulders, conditioning',['Start like a one-arm swing.','Snap your hips and guide the bell up close to your body.','Punch your hand through and lock the bell overhead with a straight elbow.'],['Bell banging your forearm.','Pulling with the arm only.']],
+thruster:['Kettlebell thruster','Legs, shoulders, conditioning',['Hold the bell by the horns at your chest.','Drop into a full squat.','Stand up explosively and press the bell overhead in one move.'],['Pressing with the arms only, no leg drive.','Shallow squat.']],
+erg:['Rowing machine','Back, legs, conditioning',['Sit with feet strapped in, arms straight holding the handle.','Drive with your legs, then lean back and pull the handle to your lower ribs.','Return in reverse order: arms, torso, legs.'],['Pulling with the arms before the legs straighten.','Hunching at the catch.']],
+bbj:['Burpee broad jump','Full body, power, conditioning',['Do a burpee: hands down, feet back to plank and in again.','From the squat, broad jump forward with both feet, swinging your arms.','Land softly and go straight into the next rep.'],['Landing with straight legs.','Sagging hips in the plank.']],
+butterfly:['Butterfly stretch','Adductors, hips',['Sit with the soles of your feet together, knees out.','Hold your feet and lengthen your back.','Hinge forward from the hips, letting the knees drop freely.'],['Forcing the knees down with your hands.','Hunching.']],
+cossack:['Cossack squat','Adductors, hips, ankles',['Stand very wide, toes slightly out.','Sink deep onto one leg, the other straight with toes up.','Shift low to the other side, or stand up and switch.'],['Lifting the heel of the bent leg.','Rounded back.']],
+ankle:['Ankle mobilisation','Ankle, calf',['Half-kneeling, hands on your front knee.','Drive the knee forward over your toes, heel stays down.','Return and repeat, switch legs after the set.'],['Lifting the heel.','Knee caving in.']],
+happybaby:['Happy baby','Hips, glutes, lower back',['Lie on your back and pull your knees toward your armpits.','Grab the outsides of your feet, shins vertical.','Rock gently side to side, lower back on the floor.'],['Lifting head and shoulders.','Pulling too hard.']]
+};
 const AGROUPS=[
  ['Kalistenika',['pushup','kneepush','diamond','pike','pullup','hangraise','squat','jumpsq','lunge','latlunge','wallsit','bridge','sglbridge','calfraise','burpee','bear']],
  ['Brzuch i core',['plank','sideplank','plankshoulder','deadbug','hollow','mclimb','crunch','curlup','toetouch','revcrunch','legraise','flutter','bicycle','vup']],
@@ -800,36 +860,110 @@ const AGROUPS=[
  ['Mobility',['wgs','deepsq','cossack','ankle','downdog']],
  ['Rozciąganie',['child','hipflex','pigeon','butterfly','happybaby','quad','seatfold','cobra']]
 ];
+const plural=n=>S.lang==='en'?(n===1?'exercise':'exercises'):n===1?'ćwiczenie':(n%10>=2&&n%10<=4&&(n%100<12||n%100>14))?'ćwiczenia':'ćwiczeń';
+const rundy=n=>S.lang==='en'?(n===1?'round':'rounds'):n===1?'runda':n<5?'rundy':'rund';
+function mount(root,play){root.querySelectorAll('[data-fig]').forEach(el=>{if(el.firstChild)return;const f=makeFig(X[el.dataset.fig],play&&!RM||el.hasAttribute('data-play')&&!RM);el.appendChild(f.svg);el._f=f})}
+const catsOf=id=>GOALS.filter(g=>g.pool.includes(id)).map(g=>g.n);
+
+/* ---------- language ---------- */
+const TX={
+pl:{what:'Co dziś robisz?',pick:'Wybierz cel. Dostaniesz trening dobrany do Twojego sprzętu albo dobierzesz ćwiczenia sam.',surprise:'Zaskocz mnie',atlasBtn:'Atlas',last:'Ostatni trening',again:'Powtórz',goals:'Cele',best:'Najlepiej dobrany trening',minRest:'min z przerwami',rest:'przerwa',start:'Start',other:'Inne ćwiczenia',self:'Albo dobierz sam',selfLead:'Zaznacz ćwiczenia plusem. Dotknięcie pokazuje, jak je robić.',atlas:'Atlas ćwiczeń',atlasLead:(a,b,k)=>`${a} z ${b} ćwiczeń dostępnych ze sprzętem: ${k.toLowerCase()}. Dotknij, żeby zobaczyć jak je robić, a plusem złóż własny trening.`,more:' Więcej odblokujesz, zmieniając sprzęt na ekranie startowym.',search:'Szukaj: np. pompki, kettle, biodra',none:'Nic nie pasuje do wyszukiwania.',custom:'Własny trening',rounds:'Rundy',restAfter:'Przerwa po ćwiczeniu',go:'Zacznij',empty:'Pusto',emptyP:'Wybierz cel i dodaj ćwiczenia plusem.',pickGoal:'Wybierz cel',order:'Zmień kolejność i rundy',play:'Odtwórz',pause:'Pauza',slower:'Wolniej',normal:'Normalne tempo',how:'Jak wykonać',watch:'Uważaj na',add:'Dodaj do własnego treningu',remove:'Usuń z własnego treningu',noeq:'Bez sprzętu',close:'Zamknij',back:'Wróć',up:'W górę',down:'W dół',del:'Usuń',
+ end:'Zakończ',round:'runda',ready:'Przygotuj się',readyNext:'Przygotuj się na następne ćwiczenie',first:'Za chwilę zaczynasz',sw:'Zmień stronę',swP:'Za chwilę druga strona',restL:'Przerwa',side:'strona',of:'z',target:'Cel',reps:'powtórzeń',hold:'trzymaj',resume:'Wznów',done:'Trening ukończony',againW:'Jeszcze raz',prev:'Poprzednie',nextL:'Następne',mute:'Wycisz dźwięki',unmute:'Włącz dźwięki',lang:'Switch to English',min:'min',sound:'Dźwięki'},
+en:{what:'What are you training today?',pick:'Pick a goal. You get a workout matched to your equipment, or choose the exercises yourself.',surprise:'Surprise me',atlasBtn:'Library',last:'Last workout',again:'Repeat',goals:'Goals',best:'Best-matched workout',minRest:'min incl. rest',rest:'rest',start:'Start',other:'Other exercises',self:'Or build your own',selfLead:'Add exercises with the plus. Tap one to see how to do it.',atlas:'Exercise library',atlasLead:(a,b,k)=>`${a} of ${b} exercises available with: ${k.toLowerCase()}. Tap to see how to do them, use the plus to build your own workout.`,more:' Change your equipment on the start screen to unlock more.',search:'Search: e.g. push-ups, kettlebell, hips',none:'Nothing matches your search.',custom:'Custom workout',rounds:'Rounds',restAfter:'Rest after each exercise',go:'Start',empty:'Empty',emptyP:'Pick a goal and add exercises with the plus.',pickGoal:'Pick a goal',order:'Change order and rounds',play:'Play',pause:'Pause',slower:'Slower',normal:'Normal speed',how:'How to do it',watch:'Watch out for',add:'Add to custom workout',remove:'Remove from custom workout',noeq:'No equipment',close:'Close',back:'Back',up:'Up',down:'Down',del:'Remove',
+ end:'End',round:'round',ready:'Get ready',readyNext:'Get ready for the next exercise',first:'Starting soon',sw:'Switch sides',swP:'Second side coming up',restL:'Rest',side:'side',of:'of',target:'Target',reps:'reps',hold:'hold',resume:'Resume',done:'Workout complete',againW:'Do it again',prev:'Previous',nextL:'Next',mute:'Mute sounds',unmute:'Turn sounds on',lang:'Przełącz na polski',min:'min',sound:'Sounds'}
+};
+const t=k=>TX[S.lang][k];
+const KEN={'Kettlebell':'Kettlebell','2 kettlebelle':'2 kettlebells','Drążek':'Pull-up bar','Piłka 4–6 kg':'4–6 kg ball','Sanki':'Sled','SkiErg':'SkiErg','Sandbag 10–20 kg':'Sandbag 10–20 kg','Wioślarz':'Rowing machine'};
+const dEN=d=>d.replace('/ stronę','/ side').replace('/ nogę','/ leg').replace('/ rękę','/ arm').replace('/ kierunek','/ direction').replace(/ po (\d+) s/,' × $1 s hold');
+const EQL={pl:[['Nic nie mam','Bez sprzętu'],['Mam kettle','Kettlebell'],['Siłownia','Siłownia']],en:[['No equipment','No equipment'],['Kettlebell','Kettlebell'],['Gym','Gym']]};
+const AGL={pl:AGROUPS.map(a=>a[0]),en:['Calisthenics','Abs & core','Back & spine','Kettlebell','Hyrox','Warm-up','Mobility','Stretching']};
+const BEN={'Rozgrzewka':'Warm-up','Obwód':'Circuit','Wyciszenie':'Cool-down','Ruch':'Flow','Rozciąganie':'Stretch','Rozruch':'Wake-up','Bieg i stacje':'Run + stations'};
+const GEN={
+ core:['Core','Front, sides and back of the trunk in one circuit: flexion, leg raises, side plank and anti-rotation. Finished with a plank hold.'],
+ fbw:['Full body','The whole body in one circuit: squat, hip hinge, push, pull, lunge and conditioning. With equipment you get heavier versions of the same patterns.'],
+ mobilnosc:['Mobility','Dynamic mobility: moving through full range instead of holding positions. Hips, ankles, upper back and shoulders. Great in the morning or before training.'],
+ rozciaganie:['Stretching','Static stretching: calm 30–60 s holds. Best after training or in the evening. Breathe slowly and don’t bounce.'],
+ rozruch:['Morning wake-up','Short and equipment-free: loosen the spine and joints, then lift the heart rate a little. About 10 minutes right after getting up.'],
+ kondycja:['Conditioning','Hyrox-style intervals: run on tired legs after every station. At the gym you get the real stations, with a kettlebell or nothing you get substitutes.']
+};
+function applyLang(){
+  const en=S.lang==='en';
+  EX.forEach(e=>{const s=e._pl=e._pl||{n:e.n,d:e.d,m:e.m,k:e.k,st:e.st,er:e.er},x=EN[e.id];
+    if(en&&x){e.n=x[0];e.m=x[1];e.st=x[2];e.er=x[3];e.d=dEN(s.d);e.k=s.k&&(KEN[s.k]||s.k)}else Object.assign(e,s)});
+  GOALS.forEach(g=>{const s=g._pl=g._pl||{n:g.n,w:g.w,bn:g.b.map(b=>b.n)};
+    g.n=en?GEN[g.id][0]:s.n;g.w=en?GEN[g.id][1]:s.w;g.b.forEach((b,i)=>b.n=en?(BEN[s.bn[i]]||s.bn[i]):s.bn[i])});
+  EQ.splice(0,3,...EQL[S.lang]);AGROUPS.forEach((a,i)=>a[0]=AGL[S.lang][i]);
+  document.documentElement.lang=S.lang;
+  dock.querySelector('.dl').textContent=t('order');document.getElementById('start').textContent=t('start');
+  sheet.setAttribute('aria-label',en?'Exercise details':'Szczegóły ćwiczenia');
+}
+const tools=()=>`<div class="tools"><button class="tl" id="mute" aria-pressed="${!S.mute}" aria-label="${S.mute?t('unmute'):t('mute')}">${S.mute?I.mute:I.snd}</button><button class="tl" id="lang" aria-label="${t('lang')}"><b>${S.lang.toUpperCase()}</b><span>/</span>${S.lang==='pl'?'EN':'PL'}</button></div>`;
+const sndBtn=()=>`<button class="tl" id="mute" aria-pressed="${!S.mute}" aria-label="${S.mute?t('unmute'):t('mute')}">${S.mute?I.mute:I.snd}</button>`;
+
+/* ---------- views ---------- */
+let view='home';
+let curGoal=null;
+function home(){
+  view='home';curGoal=null;
+  const L=S.last;
+  app.innerHTML=`<section class="today"><div class="wrap"><div class="hbar"><span class="brand">Atlas ruchu</span>${tools()}</div>
+   <div class="eq" role="group" aria-label="${S.lang==='en'?'Your equipment':'Twój sprzęt'}">${EQ.map((e,i)=>`<button data-eq="${i}" aria-pressed="${S.eq===i}">${e[0]}</button>`).join('')}</div>
+   <h1>${t('what')}</h1><p class="meta">${t('pick')}</p>
+   <div class="goals">${GOALS.map(g=>`<a class="goal" href="#${g.id}"><div data-fig="${g.h[S.eq]}"></div><h3>${g.n}</h3></a>`).join('')}</div>
+   <div class="pb"><button class="go ghost" id="surprise">${I.dice} ${t('surprise')}</button><a class="go ghost" href="#atlas">${t('atlasBtn')}: ${EX.filter(e=>ok(e.id)).length} ${plural(EX.filter(e=>ok(e.id)).length)}</a></div>
+  </div></section>
+  ${L&&L.blocks?`<section class="wrap sec"><div class="again"><div><small>${t('last')}</small><h3>${L.n}</h3><span>${est(L.blocks)} ${t('min')}</span></div><button class="go" id="again">${I.play} ${t('again')}</button></div></section>`:''}`;
+  mount(app,true);
+}
+function row(id){const e=X[id],on=S.sel.includes(id);return`<li class="row${on?' on':''}" data-row="${id}"><button class="open" data-open="${id}"><div data-fig="${id}"></div><div><h3>${e.n}</h3><p>${e.d} · ${e.m}</p></div></button><button class="chk" data-tog="${id}" aria-pressed="${on}" aria-label="${t('add')}: ${e.n}">${on?I.chk:I.plus}</button></li>`}
+function goal(g){
+  view='goal';curGoal=g.id;
+  const bl=blocksOf(g);
+  app.innerHTML=`<section class="today"><div class="wrap">
+   <a class="back" href="#">${I.back} ${t('goals')}</a>
+   <p class="day">${t('best')}</p>
+   <h1>${g.n}</h1>
+   <p class="meta">${est(bl)} ${t('minRest')} · ${uniq(bl)} ${plural(uniq(bl))} · ${EQ[S.eq][1]}</p>
+   ${bl.map(b=>`<h3 class="bh">${b.n}<span>${b.r>1?`${b.r} ${rundy(b.r)} · `:''}${t('rest')} ${Math.max(b.p,10)} s</span></h3>
+   <ol class="strip">${b.x.map(id=>`<li><button data-open="${id}"><div data-fig="${id}"></div><small>${X[id].n}</small></button></li>`).join('')}</ol>`).join('')}
+   <p class="why">${g.w}</p>
+   <div class="pb"><button class="go" data-start="${g.id}">${I.play} ${t('start')}</button>${canShuffle(g)?`<button class="go ghost" data-shuf="${g.id}">${I.dice} ${t('other')}</button>`:''}</div>
+  </div></section>
+  <section class="wrap sec"><h2>${t('self')}</h2><p class="lead" style="margin-top:-6px">${t('selfLead')}</p>
+   <ul class="list">${g.pool.filter(ok).map(row).join('')}</ul></section>`;
+  mount(app,true);
+}
 function atlas(){
   view='atlas';curGoal='atlas';
-  app.innerHTML=`<header class="top wrap"><a class="ib" href="#" aria-label="Wróć">${I.back}</a><h1>Atlas ćwiczeń</h1></header>
-  <section class="wrap" style="padding-bottom:28px"><p class="lead">${EX.filter(e=>ok(e.id)).length} z ${EX.length} ćwiczeń dostępnych ze sprzętem: ${EQ[S.eq][1].toLowerCase()}. Dotknij, żeby zobaczyć jak je robić, a plusem złóż własny trening.${S.eq<2?` Więcej odblokujesz, zmieniając sprzęt na ekranie startowym.`:""}</p>
-  <input id="q" class="search" type="search" placeholder="Szukaj: np. pompki, kettle, biodra" autocomplete="off" aria-label="Szukaj ćwiczenia">
+  const n=EX.filter(e=>ok(e.id)).length;
+  app.innerHTML=`<header class="top wrap"><a class="ib" href="#" aria-label="${t('back')}">${I.back}</a><h1>${t('atlas')}</h1></header>
+  <section class="wrap" style="padding-bottom:28px"><p class="lead">${t('atlasLead')(n,EX.length,EQ[S.eq][1])}${S.eq<2?t('more'):''}</p>
+  <input id="q" class="search" type="search" placeholder="${t('search')}" autocomplete="off" aria-label="${t('search')}">
   ${AGROUPS.map(([n,x])=>[n,x.filter(ok)]).filter(a=>a[1].length).map(([n,x])=>`<div class="ag"><h2 class="sh2">${n}</h2><ul class="list">${x.map(row).join('')}</ul></div>`).join('')}
-  <p class="empty" id="qnone" hidden>Nic nie pasuje do wyszukiwania.</p></section>`;
+  <p class="empty" id="qnone" hidden>${t('none')}</p></section>`;
   mount(app,true);
 }
 function filterAtlas(v){
   v=v.trim().toLowerCase();let any=false;
-  document.querySelectorAll('.ag').forEach(g=>{let n=0;g.querySelectorAll('.row').forEach(r=>{const e=X[r.dataset.row],ok=!v||(e.n+' '+e.m+' '+(e.k||'')).toLowerCase().includes(v);r.hidden=!ok;if(ok)n++});g.hidden=!n;if(n)any=true});
+  document.querySelectorAll('.ag').forEach(g=>{let n=0;g.querySelectorAll('.row').forEach(r=>{const e=X[r.dataset.row],hit=!v||(e.n+' '+e.m+' '+(e.k||'')+' '+e._pl.n).toLowerCase().includes(v);r.hidden=!hit;if(hit)n++});g.hidden=!n;if(n)any=true});
   document.getElementById('qnone').hidden=any;
 }
 function plan(){
   view='plan';
-  const tot=S.sel.length,bl=[{n:'Własny trening',r:S.rounds,p:S.rest,x:S.sel}];
-  app.innerHTML=`<header class="top wrap"><a class="ib" href="#${curGoal||''}" aria-label="Wróć">${I.back}</a><h1>Własny trening</h1></header>
+  const tot=S.sel.length,bl=[{n:t('custom'),r:S.rounds,p:S.rest,x:S.sel}];
+  app.innerHTML=`<header class="top wrap"><a class="ib" href="#${curGoal||''}" aria-label="${t('back')}">${I.back}</a><h1>${t('custom')}</h1></header>
   <section class="wrap" style="padding-bottom:40px">${tot?`
-   <ul class="plist">${S.sel.map((id,i)=>{const e=X[id];return`<li class="prow"><div data-fig="${id}"></div><div><h3>${e.n}</h3><p>${e.d}</p></div><div><button class="ib" data-up="${i}" aria-label="W górę" ${i?'':'disabled'}>${I.up}</button><button class="ib" data-down="${i}" aria-label="W dół" ${i<tot-1?'':'disabled'}>${I.down}</button><button class="ib" data-rm="${i}" aria-label="Usuń">${I.x}</button></div></li>`}).join('')}</ul>
-   <div class="set"><h3>Rundy</h3><div class="seg">${[1,2,3,4,5].map(n=>`<button data-rounds="${n}" aria-pressed="${S.rounds===n}">${n}</button>`).join('')}</div></div>
-   <div class="set"><h3>Przerwa po ćwiczeniu</h3><div class="seg">${[0,15,20,30,45,60].map(n=>`<button data-rest="${n}" aria-pressed="${S.rest===n}">${n} s</button>`).join('')}</div></div>
-   <button class="go" id="start" style="width:100%">${I.play} Zacznij · ${est(bl)} min</button>`
-   :`<div class="empty"><h2>Pusto</h2><p>Wybierz cel i dodaj ćwiczenia plusem.</p><a class="go" href="#">Wybierz cel</a></div>`}</section>`;
+   <ul class="plist">${S.sel.map((id,i)=>{const e=X[id];return`<li class="prow"><div data-fig="${id}"></div><div><h3>${e.n}</h3><p>${e.d}</p></div><div><button class="ib" data-up="${i}" aria-label="${t('up')}" ${i?'':'disabled'}>${I.up}</button><button class="ib" data-down="${i}" aria-label="${t('down')}" ${i<tot-1?'':'disabled'}>${I.down}</button><button class="ib" data-rm="${i}" aria-label="${t('del')}">${I.x}</button></div></li>`}).join('')}</ul>
+   <div class="set"><h3>${t('rounds')}</h3><div class="seg">${[1,2,3,4,5].map(n=>`<button data-rounds="${n}" aria-pressed="${S.rounds===n}">${n}</button>`).join('')}</div></div>
+   <div class="set"><h3>${t('restAfter')}</h3><div class="seg">${[10,15,20,30,45,60].map(n=>`<button data-rest="${n}" aria-pressed="${S.rest===n}">${n} s</button>`).join('')}</div></div>
+   <button class="go" id="start2" style="width:100%">${I.play} ${t('go')} · ${est(bl)} ${t('min')}</button>`
+   :`<div class="empty"><h2>${t('empty')}</h2><p>${t('emptyP')}</p><a class="go" href="#">${t('pickGoal')}</a></div>`}</section>`;
   mount(app,false);
 }
 function updDock(){
   const n=S.sel.length,show=n>0&&(view==='goal'||view==='atlas');
   dock.hidden=!show;document.body.classList.toggle('dk',show);
-  document.getElementById('dn').textContent=n+' '+plural(n)+' · '+est([{n:'',r:S.rounds,p:S.rest,x:S.sel}])+' min';
+  document.getElementById('dn').textContent=n+' '+plural(n)+' · '+est([{n:'',r:S.rounds,p:S.rest,x:S.sel}])+' '+t('min');
 }
 function tog(id){
   if(S.sel.includes(id))S.sel=S.sel.filter(x=>x!==id);else S.sel.push(id);
@@ -837,7 +971,7 @@ function tog(id){
 }
 function refreshSel(id){
   const on=S.sel.includes(id);
-  document.querySelectorAll(`[data-tog="${id}"]`).forEach(b=>{b.setAttribute('aria-pressed',on);if(b.classList.contains('chk'))b.innerHTML=on?I.chk:I.plus;else b.textContent=on?'Usuń z własnego treningu':'Dodaj do własnego treningu'});
+  document.querySelectorAll(`[data-tog="${id}"]`).forEach(b=>{b.setAttribute('aria-pressed',on);if(b.classList.contains('chk'))b.innerHTML=on?I.chk:I.plus;else b.textContent=on?t('remove'):t('add')});
   document.querySelectorAll(`[data-row="${id}"]`).forEach(r=>r.classList.toggle('on',on));
 }
 
@@ -845,72 +979,89 @@ function refreshSel(id){
 let lastFocus=null;
 function openSheet(id){
   const e=X[id],on=S.sel.includes(id);lastFocus=document.activeElement;
-  sheet.innerHTML=`<header class="top wrap"><h1 style="font-size:20px;color:var(--mut)">${catsOf(id).join(' · ')}</h1><button class="ib" id="sx" aria-label="Zamknij">${I.x}</button></header>
+  sheet.innerHTML=`<header class="top wrap"><h1 style="font-size:20px;color:var(--mut)">${catsOf(id).join(' · ')}</h1><button class="ib" id="sx" aria-label="${t('close')}">${I.x}</button></header>
   <div class="wrap sbody"><div class="sfig" data-fig="${id}" data-play></div>
-  <div class="sctl"><button class="pill" id="splay">${RM?'Odtwórz':'Pauza'}</button><button class="pill" id="sspd">Wolniej</button></div>
-  <h2>${e.n}</h2><ul class="chips"><li>${e.d}</li><li>${e.m}</li><li>${e.k||'Bez sprzętu'}</li></ul>
-  <h3>Jak wykonać</h3><ol>${e.st.map(s=>`<li>${s}</li>`).join('')}</ol>
-  <h3>Uważaj na</h3><ul>${e.er.map(s=>`<li>${s}</li>`).join('')}</ul>
-  <button class="go${on?' ghost':''}" data-tog="${id}" aria-pressed="${on}">${on?'Usuń z własnego treningu':'Dodaj do własnego treningu'}</button></div>`;
+  <div class="sctl"><button class="pill" id="splay">${RM?t('play'):t('pause')}</button><button class="pill" id="sspd">${t('slower')}</button></div>
+  <h2>${e.n}</h2><ul class="chips"><li>${e.d}</li><li>${e.m}</li><li>${e.k||t('noeq')}</li></ul>
+  <h3>${t('how')}</h3><ol>${e.st.map(s=>`<li>${s}</li>`).join('')}</ol>
+  <h3>${t('watch')}</h3><ul>${e.er.map(s=>`<li>${s}</li>`).join('')}</ul>
+  <button class="go${on?' ghost':''}" data-tog="${id}" aria-pressed="${on}">${on?t('remove'):t('add')}</button></div>`;
   sheet.hidden=false;sheet.scrollTop=0;document.body.style.overflow='hidden';
   mount(sheet,true);
   document.getElementById('sx').focus();
 }
 function closeSheet(){if(sheet.hidden)return;sheet.hidden=true;sheet.innerHTML='';document.body.style.overflow='';if(lastFocus&&lastFocus.isConnected)lastFocus.focus()}
 
-/* ---------- workout ---------- */
+/* ---------- sound ---------- */
 let AC=null,wl=null,lastSec=null;
 function unlock(){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();AC.resume()}catch(e){}
   try{if(navigator.wakeLock&&!wl)navigator.wakeLock.request('screen').then(l=>{wl=l;l.addEventListener('release',()=>wl=null)}).catch(()=>{})}catch(e){}}
-function beep(f,len){if(!AC)return;try{const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.frequency.value=f;g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+len+.05)}catch(e){}}
-function setItem(){const w=S.w,e=X[w.q[w.i].id];w.ph='work';w.left=e.s?e.s*1000:0;w.run=false}
+function tone(f,t0,len,type,vol){const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t0);g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(vol,t0+.015);g.gain.exponentialRampToValueAtTime(.0001,t0+len);o.connect(g);g.connect(AC.destination);o.start(t0);o.stop(t0+len+.05)}
+/* [freq, delay s, length s, wave, volume] */
+const SFX={
+ tick:[[880,0,.09,'sine',.2]],
+ go:[[523,0,.13],[659,.09,.13],[784,.18,.13],[1047,.27,.4]],
+ rest:[[784,0,.25,'sine',.25],[587,.2,.25,'sine',.25],[440,.4,.5,'sine',.25]],
+ side:[[659,0,.12,'sine',.25],[659,.17,.18,'sine',.25]],
+ done:[[523,0,.14],[659,.14,.14],[784,.28,.14],[1047,.42,.28],[784,.72,.12],[1047,.86,.7]]
+};
+function sfx(n){if(S.mute||!AC)return;try{const t0=AC.currentTime+.02;SFX[n].forEach(([f,d,l,ty,v])=>tone(f,t0+d,l,ty||'triangle',v||.22))}catch(e){}}
+
+/* ---------- workout: everything runs on a timer ---------- */
+const workMs=it=>(X[it.id].s||dur(it.id))*1000;
+function restS(i){const w=S.w,a=w.q[i],b=w.q[i+1];if(b&&a.id===b.id)return 5;return Math.max(w.bl[a.b].p,10)}
+function phase(ph,ms){const w=S.w;w.ph=ph;w.left=w.tot=ms;w.run=true;w.last=Date.now();lastSec=null;renderW()}
+function startWork(){phase('work',workMs(S.w.q[S.w.i]));sfx('go')}
+function endWork(){const w=S.w;if(w.i>=w.q.length-1){w.ph='done';w.run=false;w.end=Date.now();sfx('done');renderW();return}
+  const sw=w.q[w.i].id===w.q[w.i+1].id;phase('rest',restS(w.i)*1000);sfx(sw?'side':'rest')}
+function endRest(){const w=S.w;if(w.ph==='rest')w.i++;startWork()}
 function startW(blocks,n){
   blocks=blocks.filter(b=>b.x.length);if(!blocks.length)return;
   unlock();closeSheet();S.last={n,blocks};save();
-  S.w={q:buildQ(blocks),bl:blocks.map(b=>({n:b.n,r:b.r,p:b.p})),i:0,t0:Date.now(),ph:'work',left:0,run:false,n};
-  setItem();if(X[S.w.q[0].id].s){S.w.run=true;S.w.last=Date.now()}
+  S.w={q:buildQ(blocks),bl:blocks.map(b=>({n:b.n,r:b.r,p:b.p})),i:0,t0:Date.now(),ph:'prep',left:0,tot:1,run:false,n};
   if(location.hash==='#trening')route();else location.hash='trening';
+  phase('prep',10000);sfx('side');
 }
-function afterWork(){const w=S.w;if(w.i>=w.q.length-1){w.ph='done';w.run=false;w.end=Date.now();beep(660,.5);renderW();return}
-  const p=w.bl[w.q[w.i].b].p;
-  if(p>0){w.ph='rest';w.left=p*1000;w.run=true;w.last=Date.now();renderW()}else nextItem(true)}
-function nextItem(auto){const w=S.w;if(w.i>=w.q.length-1){afterWork();return}w.i++;setItem();if(auto&&X[w.q[w.i].id].s){w.run=true;w.last=Date.now()}renderW()}
 const fmt=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+function tgt(e){if(e.s)return`${t('hold')} ${e.s} s`;const r=repsOf(e);return`${t('target')}: ${/^\d+$/.test(r)?r+' '+t('reps'):r}`}
 function renderW(){
   const w=S.w;if(!w){wk.hidden=true;return}
   wk.hidden=false;document.body.style.overflow='hidden';
-  wk.classList.toggle('rest',w.ph==='rest');
-  if(w.ph==='done'){
+  const ph=w.ph;wk.classList.toggle('rest',ph==='rest'||ph==='prep');
+  if(ph==='done'){
     const min=Math.max(1,Math.round((w.end-w.t0)/60000)),n=new Set(w.q.map(q=>q.id)).size;
-    wk.innerHTML=`<div class="done"><div data-fig="jacks" data-play style="max-width:220px;margin:0 auto"></div><h2>Trening ukończony</h2><p class="wsub">${w.n}</p><div class="sum"><div><b>${min}</b>min</div><div><b>${n}</b>${plural(n)}</div></div><button class="go" id="wagain">Jeszcze raz</button><button class="go ghost" id="wend">Wróć</button></div>`;
+    wk.innerHTML=`<div class="done"><div data-fig="jacks" data-play style="max-width:220px;margin:0 auto"></div><h2>${t('done')}</h2><p class="wsub">${w.n}</p><div class="sum"><div><b>${min}</b>${t('min')}</div><div><b>${n}</b>${plural(n)}</div></div><button class="go" id="wagain">${t('againW')}</button><button class="go ghost" id="wend">${t('back')}</button></div>`;
     mount(wk,true);return;
   }
-  const it=w.q[w.i],nx=w.ph==='rest'?w.q[w.i+1]:it,e=X[nx.id],cur=X[it.id],bk=w.bl[nx.b];
-  const pos=bk.n+(bk.r>1?` · runda ${nx.r+1}/${bk.r}`:'');
-  const timed=w.ph==='rest'||!!cur.s;
-  let main;
-  if(w.ph==='rest')main='Pomiń przerwę';
-  else if(cur.s)main=w.run?I.pause+' Pauza':I.play+' Start';
-  else main=I.chk+' Gotowe';
-  wk.innerHTML=`<div class="wtop"><button id="wx">Zakończ</button><span>${pos} · ${w.i+1}/${w.q.length}</span></div>
-  <div class="prog"><i style="width:${(w.i+(w.ph==='rest'?1:0))/w.q.length*100}%"></i></div>
-  <div class="wfig" data-fig="${e.id}" data-play></div>
-  <p class="wph">${w.ph==='rest'?'Przerwa · następne':it.sd?`Strona ${it.sd} z 2`:cur.k||'Bez sprzętu'}</p>
+  const k=ph==='rest'?w.i+1:w.i,it=w.q[k],e=X[it.id],bk=w.bl[it.b];
+  const pos=bk.n+(bk.r>1?` · ${t('round')} ${it.r+1}/${bk.r}`:'')+(it.sd?` · ${t('side')} ${it.sd} ${t('of')} 2`:'');
+  const sw=ph==='rest'&&w.q[w.i].id===it.id;
+  const head=ph==='prep'?t('ready'):sw?t('sw'):t('restL');
+  const sub=ph==='prep'?t('first'):sw?t('swP'):t('readyNext');
+  const pre=ph!=='work';
+  wk.innerHTML=`<div class="wtop"><button id="wx">${t('end')}</button><span>${k+1} / ${w.q.length}</span>${sndBtn()}</div>
+  <div class="prog"><i style="width:${(w.i+(ph==='rest'?1:0))/w.q.length*100}%"></i></div>
+  ${pre?`<p class="wbig">${head}</p><p class="wph">${sub}</p>`:''}
+  <div class="wfig${pre?' sm':''}" data-fig="${e.id}" data-play></div>
+  <p class="wph">${pre?t('nextL')+': ':''}${pos}</p>
   <h2>${e.n}</h2>
-  <div class="wt${timed?'':' sm'}" id="wt" aria-live="off">${timed?fmt(w.left):repsOf(cur)}</div>
-  <div class="wctl"><button class="ib" id="wprev" aria-label="Poprzednie" ${w.i?'':'disabled'}>${I.prev}</button><button class="go" id="wmain">${main}</button><button class="ib" id="wnext" aria-label="Następne">${I.next}</button></div>
-  ${w.ph==='rest'?'<div class="wplus"><button id="wplus">+10 s</button></div>':''}
-  <details><summary>Jak wykonać</summary><ol>${e.st.map(s=>`<li>${s}</li>`).join('')}</ol></details>`;
+  <p class="wtg">${tgt(e)}</p>
+  <div class="wt" id="wt" aria-live="off">${fmt(w.left)}</div>
+  <div class="pbar"><i id="pb" style="width:${100-w.left/(w.tot||1)*100}%"></i></div>
+  <div class="wctl"><button class="ib" id="wprev" aria-label="${t('prev')}" ${k?'':'disabled'}>${I.prev}</button><button class="go" id="wmain">${w.run?I.pause+' '+t('pause'):I.play+' '+t('resume')}</button><button class="ib" id="wnext" aria-label="${t('nextL')}">${I.next}</button></div>
+  ${pre?'<div class="wplus"><button id="wplus">+10 s</button></div>':''}
+  <details><summary>${t('how')}</summary><ol>${e.st.map(s=>`<li>${s}</li>`).join('')}</ol></details>`;
   mount(wk,true);
 }
 function tick(){
-  const w=S.w;if(!w||!w.run||wk.hidden)return;
+  const w=S.w;if(!w||!w.run||wk.hidden||w.ph==='done')return;
   const now=Date.now();w.left-=now-w.last;w.last=now;
   const sec=Math.ceil(w.left/1000);
-  if(sec!==lastSec&&sec<=3&&sec>0)beep(520,.12);
+  if(sec!==lastSec&&sec<=3&&sec>0)sfx('tick');
   lastSec=sec;
-  if(w.left<=0){w.run=false;beep(880,.35);if(w.ph==='work')afterWork();else nextItem(true);return}
-  const t=document.getElementById('wt');if(t)t.textContent=fmt(w.left);
+  if(w.left<=0){if(w.ph==='work')endWork();else endRest();return}
+  const te=document.getElementById('wt');if(te)te.textContent=fmt(w.left);
+  const pb=document.getElementById('pb');if(pb)pb.style.width=(100-w.left/(w.tot||1)*100)+'%';
 }
 setInterval(tick,200);
 function exitW(){S.w=null;wk.hidden=true;wk.innerHTML='';document.body.style.overflow='';if(wl){try{wl.release()}catch(e){}wl=null}}
@@ -927,6 +1078,7 @@ function route(){
   updDock();window.scrollTo(0,0);
 }
 addEventListener('hashchange',route);
+function custom(){startW([{n:t('custom'),r:S.rounds,p:S.rest,x:S.sel.slice()}],t('custom'))}
 document.addEventListener('click',ev=>{
   const b=ev.target.closest('button,a');if(!b)return;
   const d=b.dataset;
@@ -941,16 +1093,17 @@ document.addEventListener('click',ev=>{
   if(d.rounds){S.rounds=+d.rounds;save();plan();return}
   if(d.rest){S.rest=+d.rest;save();plan();return}
   switch(b.id){
-    case 'start':startW([{n:'Własny trening',r:S.rounds,p:S.rest,x:S.sel.slice()}],'Własny trening');break;
+    case 'start':case 'start2':custom();break;
+    case 'mute':S.mute=!S.mute;save();if(!S.mute){unlock();sfx('tick')}
+      document.querySelectorAll('#mute').forEach(m=>{m.innerHTML=S.mute?I.mute:I.snd;m.setAttribute('aria-pressed',!S.mute);m.setAttribute('aria-label',S.mute?t('unmute'):t('mute'))});break;
+    case 'lang':S.lang=S.lang==='pl'?'en':'pl';save();applyLang();{const y=scrollY;route();scrollTo(0,y)}break;
     case 'sx':closeSheet();break;
-    case 'splay':{const f=sheet.querySelector('.sfig')._f;f.play=!f.play;b.textContent=f.play?'Pauza':'Odtwórz';break}
-    case 'sspd':{const f=sheet.querySelector('.sfig')._f;f.spd=f.spd===1?.5:1;b.textContent=f.spd===1?'Wolniej':'Normalne tempo';break}
-    case 'wmain':{unlock();const w=S.w;
-      if(w.ph==='rest'){nextItem(true);break}
-      if(X[w.q[w.i].id].s){w.run=!w.run;w.last=Date.now();b.innerHTML=w.run?I.pause+' Pauza':I.play+' Start'}else afterWork();break}
-    case 'wnext':{const w=S.w;if(w.ph==='rest'){nextItem(false)}else if(w.i>=w.q.length-1){afterWork()}else{w.i++;setItem();renderW()}break}
-    case 'wprev':{const w=S.w;if(w.i>0){if(w.ph!=='rest')w.i--;setItem();renderW()}break}
-    case 'wplus':S.w.left+=10000;document.getElementById('wt').textContent=fmt(S.w.left);break;
+    case 'splay':{const f=sheet.querySelector('.sfig')._f;f.play=!f.play;b.textContent=f.play?t('pause'):t('play');break}
+    case 'sspd':{const f=sheet.querySelector('.sfig')._f;f.spd=f.spd===1?.5:1;b.textContent=f.spd===1?t('slower'):t('normal');break}
+    case 'wmain':{unlock();const w=S.w;w.run=!w.run;w.last=Date.now();b.innerHTML=w.run?I.pause+' '+t('pause'):I.play+' '+t('resume');break}
+    case 'wnext':{unlock();const w=S.w;if(w.ph==='work')endWork();else endRest();break}
+    case 'wprev':{unlock();const w=S.w;if(w.ph==='work'&&w.i>0)w.i--;startWork();break}
+    case 'wplus':S.w.left+=10000;S.w.tot+=10000;document.getElementById('wt').textContent=fmt(S.w.left);break;
     case 'wx':exitW();location.hash='';break;
     case 'wagain':{const L=S.last;exitW();startW(L.blocks,L.n);break}
     case 'again':{const L=S.last;startW(L.blocks,L.n);break}
@@ -964,11 +1117,11 @@ addEventListener('claude:export',e=>e.detail.setRows('#app',EX.map(x=>({'Ćwicze
 
 function start(data){
   const s=(data&&(data.sel||data.pick))?data:loadLS();
-  if(s){S.sel=(s.sel||[]).filter(id=>X[id]);S.rounds=s.rounds||3;S.rest=s.rest??20;S.pick=s.pick||{};S.eq=[0,1,2].includes(s.eq)?s.eq:0;
+  if(s){S.sel=(s.sel||[]).filter(id=>X[id]);S.rounds=s.rounds||3;S.rest=s.rest??20;S.pick=s.pick||{};S.eq=[0,1,2].includes(s.eq)?s.eq:0;S.lang=s.lang==='en'?'en':'pl';S.mute=!!s.mute;if(S.rest<10)S.rest=10;
     S.last=s.last&&s.last.blocks&&s.last.blocks.every(b=>b.x.every(id=>X[id]))?s.last:null;
     if(s.w&&s.w.bl&&s.w.q.every(q=>X[q.id]))S.w=Object.assign(s.w,{run:false});if(s.cur&&SM[s.cur])S.cur=s.cur}
-  window.claude?.hot?.snapshot?.(()=>({sel:S.sel,rounds:S.rounds,rest:S.rest,last:S.last,pick:S.pick,eq:S.eq,cur:S.cur,w:S.w?Object.assign({},S.w,{run:false}):null}));
-  route();
+  window.claude?.hot?.snapshot?.(()=>({sel:S.sel,rounds:S.rounds,rest:S.rest,last:S.last,pick:S.pick,eq:S.eq,lang:S.lang,mute:S.mute,cur:S.cur,w:S.w?Object.assign({},S.w,{run:false}):null}));
+  applyLang();route();
 }
 const hot=window.claude?.hot;
 if(hot&&hot.ready)hot.ready(start);else start(hot?.data??{});
